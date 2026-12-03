@@ -87,6 +87,11 @@ def sessions(home, run: Runner) -> dict[str, Session]:
         if any(s in (listed.stderr or "") for s in NO_SERVER):
             return {}   # genuinely no server: nothing running
         raise _failed(listed)
+    if not (listed.stdout or "").strip():
+        # A server with no sessions: agents-tmux.service keeps one up
+        # (exit-empty off), and `list-panes -a` fails on it with "no current
+        # target" rather than listing nothing.
+        return {}
     dead: dict[str, int | None] = {}
     panes = run(tmux(home, "list-panes", "-a", "-F",
                      "#{session_name}\t#{pane_dead}\t#{pane_dead_status}"))

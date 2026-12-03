@@ -71,6 +71,17 @@ def test_no_server_stderr_means_no_sessions(tmp_path):
     assert runtime.sessions(tmp_path, run) == {}
 
 
+def test_empty_server_means_no_sessions(tmp_path):
+    """agents-tmux.service keeps a server up with no sessions (exit-empty off).
+    tmux then lists no sessions, and `list-panes -a` fails with "no current
+    target": that is nothing running, not tmux failing to answer."""
+    def run(cmd, timeout=None):
+        if "list-panes" in cmd:
+            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="no current target\n")
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+    assert runtime.sessions(tmp_path, run) == {}
+
+
 def test_timeout_is_not_no_sessions(tmp_path):
     def run(cmd):
         return subprocess.CompletedProcess(cmd, 124, stdout="", stderr="tmux timed out")
