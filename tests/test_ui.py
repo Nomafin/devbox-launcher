@@ -149,7 +149,7 @@ def _agent(**kw):
 
 def test_collapsed_agent_shows_branch_state_terminal_and_stop():
     html = _agent()
-    head, detail = html.split('class="adetail"')
+    head, detail = html.split('class="abody"')
     assert "Agent on <code>main</code>" in head and "Live" in head
     assert "data-terminal=" in head and 'data-user="dev"' in head
     assert 'action="/agents/notes/main/stop"' in head and ">Stop</button>" in head
@@ -157,18 +157,18 @@ def test_collapsed_agent_shows_branch_state_terminal_and_stop():
 
 
 def test_expanded_controls_are_in_the_markup_not_fetched():
-    _, detail = _agent().split('class="adetail"')
+    _, detail = _agent().split('class="abody"')
     for text in ("Fresh conversation", "Permission mode", "Screen now",
                  "Paste the terminal command"):
         assert text in detail
     _, detail = _agent(running=False, status="", archivable=True,
-                       stale=True).split('class="adetail"')
+                       stale=True).split('class="abody"')
     assert "Fresh anyway" in detail and "Park" in detail and "Archive" in detail
     assert ">Resume</button>" not in detail
 
 
 def test_reason_shows_while_the_agent_is_collapsed():
-    head, _ = _agent(reason="Remote Control is off").split('class="adetail"')
+    head, _ = _agent(reason="Remote Control is off").split('class="abody"')
     assert "Remote Control is off" in head
 
 
@@ -218,3 +218,15 @@ def test_nest_puts_agent_rows_inside_their_card():
 def test_agent_row_names_the_agent_that_created_it():
     assert "created by notes/main" in _agent(created_by="notes/main")
     assert "created by" not in _agent()
+
+
+def test_no_class_name_reads_as_an_ad():
+    """Ad blockers hide elements by class name, page by page, with generic
+    rules: EasyList's `##.adbtns` hid an agent's Fresh conversation and Park
+    for anyone running uBlock Origin. Keep every class clear of the `ad` prefix
+    those rules are written around."""
+    source = "\n".join(v for v in vars(ui).values() if isinstance(v, str))
+    names = set(re.findall(r"\.([A-Za-z][\w-]*)", ui._CSS))
+    for attr in re.findall(r"class=\"([^\"{]*)", source):
+        names.update(attr.split())
+    assert sorted(n for n in names if n.lower().startswith("ad")) == []

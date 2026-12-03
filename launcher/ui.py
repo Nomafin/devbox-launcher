@@ -309,11 +309,11 @@ body.show-parked .agents:has(.row.agent) { display: block; }
 .abtns { display: flex; gap: .5rem; flex: none; }
 .abtns .btn { width: auto; min-width: 0; padding: .5rem .75rem; font-size: .875rem; }
 .row.agent > .why { margin: 0 .75rem .625rem; }
-.adetail { padding: 0 .75rem .75rem 3.375rem; }
-.adetail > .meta { margin-top: 0; }
-.js .row.agent:not(.open) .adetail { display: none; }
-.adbtns { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .625rem; }
-.adbtns form.gap { margin: 0; }
+.abody { padding: 0 .75rem .75rem 3.375rem; }
+.abody > .meta { margin-top: 0; }
+.js .row.agent:not(.open) .abody { display: none; }
+.abuttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .625rem; }
+.abuttons form.gap { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .chev svg { transition: none; } }
 /* On a phone the buttons take a line of their own under the title. */
 @media (max-width: 560px) {
@@ -323,7 +323,7 @@ body.show-parked .agents:has(.row.agent) { display: block; }
   .js .abtns { padding-left: 2.625rem; }
   .abtns > *, .abtns form.act { flex: 1; }
   .abtns .btn { width: 100%; }
-  .adetail { padding-left: .75rem; }
+  .abody { padding-left: .75rem; }
 }
 
 
@@ -789,7 +789,7 @@ _NEW_AGENT = """
     </form>"""
 
 # Collapsed, an agent is one line: which branch, its state, and the two
-# controls you reach for most. The rest is in .adetail, always in the markup so
+# controls you reach for most. The rest is in .abody, always in the markup so
 # opening it costs no request; the page script hides it until opened, and
 # without the script every agent simply reads as open. The reason line sits
 # outside it: a failure must show whether or not the row is open.
@@ -808,7 +808,7 @@ _AGENT_ROW = """<div class="row agent{cls}" data-slug="{key}" data-state="{state
       </form>
     </div>
   </div>{why}
-  <div class="adetail">
+  <div class="abody">
     <div class="meta"><span class="id">{display}</span>{parent}</div>{mission}{buttons}{note}{permission}{link}{output}
   </div>
 </div>"""
@@ -818,7 +818,7 @@ _CHEVRON = ('<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             'stroke-linecap="round" stroke-linejoin="round"/></svg>')
 
 _AGENT_BUTTONS = """
-    <div class="adbtns">{buttons}
+    <div class="abuttons">{buttons}
     </div>"""
 
 _AGENT_BUTTON = """
