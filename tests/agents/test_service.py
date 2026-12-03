@@ -447,18 +447,18 @@ def _running(world):
     return sorted(world.tmux.sessions)
 
 
-def test_starting_a_ninth_agent_parks_the_longest_idle(world):
-    _start_many(world, 8)
+def test_starting_one_over_the_cap_parks_the_longest_idle(world):
+    _start_many(world, service.MAX_RUNNING)
     service.start(world.ctx, world.place, "new", create=True)
     agents = registry.load(world.ctx.root)
     assert agents["notes/a1"].state == PARKED
     assert "notes/a1" not in world.tmux.sessions
-    assert len(world.tmux.sessions) == 8
+    assert len(world.tmux.sessions) == service.MAX_RUNNING
     assert "notes/new" in world.tmux.sessions
 
 
 def test_the_cap_skips_attached_agents(world):
-    _start_many(world, 8)
+    _start_many(world, service.MAX_RUNNING)
     world.tmux.sessions["notes/a1"]["attached"] = True
     service.start(world.ctx, world.place, "new", create=True)
     assert "notes/a1" in world.tmux.sessions
@@ -466,17 +466,17 @@ def test_the_cap_skips_attached_agents(world):
 
 
 def test_the_cap_never_blocks_a_start_when_every_agent_is_attached(world):
-    _start_many(world, 8)
+    _start_many(world, service.MAX_RUNNING)
     for s in world.tmux.sessions.values():
         s["attached"] = True
     service.start(world.ctx, world.place, "new", create=True)
-    assert len(world.tmux.sessions) == 9
+    assert len(world.tmux.sessions) == service.MAX_RUNNING + 1
 
 
 def test_restarting_an_already_running_agent_parks_nothing(world):
-    _start_many(world, 8)
+    _start_many(world, service.MAX_RUNNING)
     service.start(world.ctx, world.place, "a1")
-    assert len(world.tmux.sessions) == 8
+    assert len(world.tmux.sessions) == service.MAX_RUNNING
     assert all(a.state == ACTIVE for a in registry.load(world.ctx.root).values())
 
 

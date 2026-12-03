@@ -22,7 +22,10 @@ PARK_AFTER = 6 * 3600
 # At most this many agents run at once; starting one more parks the agent idle
 # the longest. Attached agents are never parked for it, so the cap can be
 # exceeded while someone is using them all. Scratch sessions don't count.
-MAX_RUNNING = 8
+# Sized by measurement (2026-12-03): an idle agent is ~300 MB, so 16 take
+# ~4.7 GB of a 9 GB agents.slice and leave room for one capped build. Memory
+# was not what took the box down on 2026-11-16; uncapped Gradle daemons were.
+MAX_RUNNING = 16
 # tmux stamps a new session's activity with its creation time, and a resumed
 # conversation redraws its history in the first seconds. Neither is anyone
 # using the agent, so tmux activity this close to the start does not count.

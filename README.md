@@ -201,7 +201,7 @@ and restore follow the agent to its newest conversation.
   (`agents-reap.timer`, every 30 minutes) parks agents idle for six hours.
   Idle means no transcript writes, no typing and no output, and a session
   with a terminal attached is never touched.
-- **At most 8 agents run.** Starting a ninth parks the one idle the longest,
+- **At most 16 agents run.** Starting a 17th parks the one idle the longest,
   and the reaper and boot-time restore keep to the same number (restore brings
   back the most recently used). Attached agents are never parked for it.
   Scratch sessions don't count.

@@ -167,7 +167,7 @@ install_systemd() {
     systemctl --user enable --now "$UNIT"
     systemctl --user restart "$UNIT"
 
-    # The reaper parks idle agents (6 hours, at most 8 running) and deletes idle scratch sessions
+    # The reaper parks idle agents (6 hours, at most 16 running) and deletes idle scratch sessions
     # (12 hours). Restore only runs at boot: starting it now would start every
     # agent marked active, which an install has no business doing.
     note "enabling the agents reaper timer and restore-at-boot unit"

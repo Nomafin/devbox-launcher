@@ -137,7 +137,7 @@ idle for six hours (counted from the last start at the earliest, so a woken
 agent gets six more hours) and deletes scratch sessions idle for 12 hours. It
 never touches a session with a client attached.
 
-**At most `MAX_RUNNING` (8) named agents run.** `start` parks the longest-idle
+**At most `MAX_RUNNING` (16) named agents run.** `start` parks the longest-idle
 unattached agents to make room for the one it starts; `reap` parks the excess;
 `restore` resumes the most recently used first and parks the rest instead of
 starting them. Attached agents are never parked for the cap, so the count can
