@@ -97,13 +97,15 @@ def test_fresh_after_handoff_is_not_stale(world):
 def test_start_failure_records_error_and_hints_fresh(world):
     service.start(world.ctx, world.place, MAIN)
     service.stop(world.ctx, world.place, MAIN)
-    world.tmux.die_with = "Error: No conversation found with session ID: x\n"
+    # What the CLI really prints: no "Error:" prefix, then tmux's own banner.
+    world.tmux.die_with = ("No conversation found with session ID: x\n"
+                           "Pane is dead (status 1, Thu Dec  3 09:34:59 2026)\n")
     with pytest.raises(AgentError) as e:
         service.start(world.ctx, world.place, MAIN)
     assert e.value.code == AgentError.START_FAILED
     assert "--fresh" in str(e.value)
     a = registry.load(world.ctx.root)["notes/main"]
-    assert a.state == STOPPED and "No conversation found" in a.last_error
+    assert a.state == STOPPED and a.last_error == "No conversation found with session ID: x"
     assert "notes/main" not in world.tmux.sessions
 
 

@@ -315,7 +315,7 @@ def _start(ctx: Ctx, agents: dict, agent: Agent, *, fresh: bool, force: bool,
         agent.last_error = why
         hint = ""
         if resume and runtime.RESUME_MISSING.search(why):
-            hint = " Its conversation could not be resumed; start it fresh instead (--fresh)."
+            hint = " Its conversation could not be resumed; start it fresh instead (Fresh conversation, or --fresh)."
         raise AgentError(AgentError.START_FAILED, f"{agent.display} exited on start: {why}.{hint}")
     agent.state = ACTIVE
     agent.last_error = None

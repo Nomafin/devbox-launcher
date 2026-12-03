@@ -125,6 +125,11 @@ def test_signals():
     assert not runtime.connected("Welcome to Claude Code")
     assert runtime.reason("\n\nError: No conversation found\n\n") == "Error: No conversation found"
     assert runtime.reason("") is None
+    # Claude's own message, not the banner tmux appends to a remain-on-exit pane.
+    assert runtime.reason("No conversation found with session ID: x\n"
+                          "Pane is dead (status 1, Thu Dec  3 09:34:59 2026)\n") \
+        == "No conversation found with session ID: x"
+    assert runtime.reason("Pane is dead (status 1, Thu Dec  3 09:34:59 2026)\n") is None
     assert runtime.url("x https://claude.ai/code/session_abc y") == "https://claude.ai/code/session_abc"
     assert runtime.blocked("  ⎿  Remote Control is disabled by your organization's policy.\n x") == (
         "Remote Control is disabled by your organization's policy. "

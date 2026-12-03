@@ -161,8 +161,14 @@ def url(text: str) -> str | None:
     return found[-1] if found else None
 
 
+# What tmux writes into a remain-on-exit pane when its process ends. It says
+# only that the pane died, never why, so it is not a reason.
+DEAD_BANNER = re.compile(r"^Pane is dead\b")
+
+
 def reason(text: str) -> str | None:
-    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    lines = [l.strip() for l in (text or "").splitlines()
+             if l.strip() and not DEAD_BANNER.match(l.strip())]
     if not lines:
         return None
     return next((l for l in lines if l.lower().startswith("error")), lines[-1])
