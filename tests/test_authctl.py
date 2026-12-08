@@ -161,6 +161,14 @@ def test_authorize_url_is_scraped_off_the_pane():
     assert authctl.authorize_url(run=pane(PANE_AWAITING_CODE)) == AUTHORIZE_URL
 
 
+def test_authorize_url_is_scraped_when_it_is_on_claude_ai():
+    # Claude Code 2.1.337 prints a short link, on its own line and on claude.ai
+    url = "https://claude.ai/oauth/authorize?z-k7Qm2XpLvNb9RsTz4Hy6Wd1CjFg8aUe"
+    text = ("Opening browser to sign in…\nIf the browser didn't open, visit:\n"
+            f"{url}\nPaste code here if prompted > \n")
+    assert authctl.authorize_url(run=pane(text)) == url
+
+
 def test_authorize_url_is_none_before_the_cli_prints_it():
     assert authctl.authorize_url(run=pane("Opening browser to sign in…\n")) is None
 

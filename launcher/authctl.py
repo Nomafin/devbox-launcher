@@ -28,7 +28,7 @@ SESSION = "launcher-login"
 # -J rejoins wrapped lines, but a roomy pane keeps the scrollback honest.
 _WIDTH, _HEIGHT = "200", "50"
 
-_URL = re.compile(r"https://claude\.com/\S*oauth\S+")
+_URL = re.compile(r"https://claude\.(?:com|ai)/\S*oauth\S+")
 # Two distinct rejections, and they mean different things to the caller:
 # "Invalid code" is a malformed paste — the CLI stays at the prompt for another
 # try — while "Login failed" is a well-formed code the server refused, which
