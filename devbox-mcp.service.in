@@ -1,0 +1,26 @@
+[Unit]
+Description=MCP server for talking to the agents from claude.ai (voice)
+After=network-online.target
+# Without its settings it refuses to start; say so once, not in a loop.
+ConditionPathExists=%h/.config/devbox-mcp/env
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=@VENV@/bin/python -m launcher.mcp_server
+# The GitHub OAuth app, the allowed GitHub user ids and the public URL
+# (see the README, "Talking to agents from claude.ai"). 0600, never in a repo.
+EnvironmentFile=%h/.config/devbox-mcp/env
+Environment=LAUNCHER_BASE_DIR=@BASE_DIR@
+Environment=DEVBOX_MCP_PORT=@MCP_PORT@
+Environment=PATH=@CLAUDE_BIN_DIR@:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=5
+# Waking a parked agent can start the agents' tmux server, which then lands
+# in this unit's cgroup. Only ever signal the server process itself, so a
+# restart of this unit never takes the agents down.
+KillMode=process
+
+[Install]
+WantedBy=default.target

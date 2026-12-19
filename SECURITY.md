@@ -74,7 +74,8 @@ That reasoning holds exactly as long as the deployment assumptions do.
 
 **Do not:**
 
-- Use `tailscale funnel`. That publishes the service to the public internet.
+- Use `tailscale funnel` for the launcher. That publishes the service to the
+  public internet. (The optional MCP server is the one exception: see below.)
 - Bind to `0.0.0.0` or forward the port, on a LAN you share or otherwise.
 - Put it behind a plain reverse proxy without authentication.
 - Run it on a multi-user machine where other users can reach loopback.
@@ -95,6 +96,20 @@ deployment and would be indefensible outside it:
   days; stop the ones you are not using sooner.
 - **It restarts agents at boot.** `agents-restore.service` resumes every agent
   that was running when the box went down, without anyone at the keyboard.
+
+## The MCP server (optional)
+
+`devbox-mcp.service` (`LAUNCHER_MCP=1`) is public on purpose: claude.ai calls
+custom connectors from Anthropic's cloud, so it is published with Tailscale
+Funnel, on a port of its own, and the launcher is not. Unlike the launcher it
+carries its own authentication: GitHub OAuth, then an allowlist of numeric GitHub
+user ids, with no unauthenticated mode. What a token for an allowed account can
+do is narrow: list agents, read their briefs' Mission and Next steps, send a
+message to an agent and read its answer. It cannot answer permission dialogs,
+press keys, run commands or reach anything that is not a registered agent. But a
+message is a prompt: anyone holding an allowed account's token can tell an agent
+to do whatever that agent's permission mode lets it do. Keep the allowlist to
+yourself, and the OAuth app's secret in `~/.config/devbox-mcp/env` (0600) only.
 
 ## agentctl
 

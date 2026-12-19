@@ -14,7 +14,7 @@ def _unit(name: str) -> configparser.ConfigParser:
 
 
 @pytest.mark.parametrize("name", ["devbox-launcher.service.in", "agents-restore.service.in",
-                                  "agents-schedule.service.in"])
+                                  "agents-schedule.service.in", "devbox-mcp.service.in"])
 def test_agents_outlive_the_unit_that_started_their_tmux_server(name):
     assert _unit(name)["Service"]["KillMode"] == "process"
 
@@ -80,3 +80,26 @@ def test_install_sh_installs_the_fence_only_when_asked():
     assert "LAUNCHER_AGENTS_MEMORY_MAX" in script
     assert "systemctl --user enable --now agents-tmux.service" in script
     assert "rm -f \"$UNIT_DIR/agents-tmux.service\" \"$UNIT_DIR/agents.slice\"" in script
+
+
+# --- MCP server (LAUNCHER_MCP) --------------------------------------------------
+
+def test_the_mcp_unit_reads_its_secrets_from_a_file_outside_the_repo():
+    unit = _unit("devbox-mcp.service.in")
+    service = unit["Service"]
+    assert service["ExecStart"] == "@VENV@/bin/python -m launcher.mcp_server"
+    assert service["EnvironmentFile"] == "%h/.config/devbox-mcp/env"
+    assert unit["Unit"]["ConditionPathExists"] == "%h/.config/devbox-mcp/env"
+    text = (ROOT / "devbox-mcp.service.in").read_text()
+    assert "DEVBOX_MCP_PORT=@MCP_PORT@" in text and "PATH=@CLAUDE_BIN_DIR@:" in text
+    assert "SECRET" not in text
+
+
+def test_install_sh_installs_the_mcp_server_only_when_asked_and_keeps_it():
+    script = (ROOT / "install.sh").read_text()
+    assert 'MCP="${LAUNCHER_MCP:-}"' in script
+    assert 'PACKAGE="${REPO_DIR}[mcp]"' in script
+    assert 'render "$REPO_DIR/devbox-mcp.service.in" "$UNIT_DIR/devbox-mcp.service"' in script
+    # A run without LAUNCHER_MCP refreshes an existing install, never removes it.
+    assert 'if [ -z "$MCP" ] && [ -e "$UNIT_DIR/devbox-mcp.service" ]; then' in script
+    assert "systemctl --user disable --now devbox-mcp.service" in script

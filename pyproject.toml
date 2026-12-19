@@ -19,6 +19,8 @@ dependencies = ["fastapi", "uvicorn", "python-multipart"]
 
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]
+# The MCP server for claude.ai chats (python -m launcher.mcp_server).
+mcp = ["fastmcp>=4.2,<5"]
 
 [project.scripts]
 agentctl = "launcher.agents.cli:main"
@@ -34,7 +36,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["launcher", "launcher.agents"]
+packages = ["launcher", "launcher.agents", "launcher.mcp_server"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
