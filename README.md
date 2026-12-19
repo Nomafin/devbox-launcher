@@ -117,6 +117,8 @@ All optional, read from the environment by the systemd units:
 | `LAUNCHER_GITHUB` | *(empty)* | `1` turns on the **Clone** and **New project** pages — see below |
 | `LAUNCHER_GITHUB_INVITES_FROM` | *(empty)* | GitHub account whose repo invitations the Clone page accepts; empty leaves invitations alone |
 | `LAUNCHER_NTFY_URL` | *(empty)* | ntfy topic URL (e.g. `https://ntfy.sh/<topic>`) pushed to when an agent creates or wakes another; empty means no pushes. `install.sh` records it for `agentctl`; re-running without it keeps the recorded one |
+| `LAUNCHER_MCP` | *(empty)* | `1` installs the MCP server for claude.ai chats, `0` removes it; empty keeps an earlier install — see below (Linux only) |
+| `LAUNCHER_MCP_PORT` | `8770` | Its port, on 127.0.0.1 |
 | `AGENTS_HOME` | `~/.config/agents` | Agent registry and briefs (rarely worth changing) |
 
 ## How projects are discovered
@@ -434,6 +436,85 @@ file in the repo for more. A worktree has only what is in git, so a file like
 The same from a terminal: `agentctl schedule add <project>/<name> --at 06:00,18:00
 --prompt-file task.md [--mode auto] [--model sonnet]`, and `ls`, `run`, `pause`,
 `resume`, `rm`, `tick`.
+
+## Talking to agents from claude.ai (voice)
+
+CarPlay reaches only regular claude.ai chats, not Claude Code, but those chats
+can use custom connectors. `devbox-mcp.service` is an MCP server (FastMCP,
+Streamable HTTP) that lets a chat list the agents, send one a message and read
+its answer, so you can talk to them while driving. Design:
+[docs/specs/2026-12-19-voice-agents-mcp-design.md](docs/specs/2026-12-19-voice-agents-mcp-design.md).
+
+Tools, with descriptions written for a voice chat:
+
+- `list_agents(project?)`: name, state, last activity, the mission's first sentence.
+- `ask_agent(agent, message, wait_seconds=60)`: delivers the message and waits
+  (at most 90 s) for the end of the agent's turn. Returns `status` (`done`,
+  `working`, `needs_approval` or `error`), `reply` and `since`.
+- `get_reply(agent, wait_seconds=30)`: the same, for the last message sent.
+- `agent_status(agent)`: state, last activity, the brief's Mission and Next
+  steps, and whether a permission dialog is waiting (with its text).
+
+Names forgive voice: `analyst threat`, `analyst slash threat` and `Analyst/Threat`
+are all `analyst/threat`, a bare project is its `main`, and a bare agent name is
+enough when only one project has it. Anything unclear comes back as candidates.
+
+How a message travels: to a running agent it is typed into its pane
+(`send-keys -l`, then Enter; Claude Code queues it if the agent is busy), and only
+if the pane shows the input box. A parked, stopped or crashed agent is resumed
+with the message as its first prompt, as **Start** in the launcher would, so the
+launcher's cap applies (at the cap, the longest-idle agent is parked). The message
+is prefixed with `[Voice message <id> from the user via claude.ai ...]`, which
+tells the agent to answer in a few sentences, and the answer is read from the
+agent's transcript: the text after its last tool call, once Claude Code records
+the turn's end.
+
+What it never does: answer a permission dialog (it reports `needs_approval` with
+the dialog's text instead), press any key but the message and Enter, address
+anything but registered agents (archived and scratch sessions excluded), or take
+a second message for an agent still on the first. Messages are capped at 4,000
+characters, on one line, without control characters. Every call is logged to the
+journal with the GitHub user, tool, agent and the message's first 200 characters
+(`journalctl --user -u devbox-mcp`).
+
+### Install
+
+1. Create a GitHub OAuth app (GitHub → Settings → Developer settings → OAuth
+   Apps). Homepage: the public URL; callback: `<public URL>/auth/callback`.
+2. Write `~/.config/devbox-mcp/env`, mode 0600:
+
+   ```bash
+   DEVBOX_MCP_GITHUB_CLIENT_ID=Ov23li...
+   DEVBOX_MCP_GITHUB_CLIENT_SECRET=...
+   # Numeric GitHub user ids (gh api user --jq .id), not login names
+   DEVBOX_MCP_ALLOWED_GITHUB_IDS=1234567
+   # Where claude.ai reaches it, without a path
+   DEVBOX_MCP_BASE_URL=https://<host>.<tailnet>.ts.net:8443
+   # Optional: DEVBOX_MCP_JWT_KEY (signs its tokens; default derived from the
+   # client secret), DEVBOX_MCP_REDIRECT_URIS (default claude.ai's and
+   # claude.com's callbacks), DEVBOX_MCP_STATE_DIR (default ~/.local/state/devbox-mcp)
+   ```
+
+3. `LAUNCHER_MCP=1 ./install.sh`. Later runs without `LAUNCHER_MCP` keep it
+   installed and restart it; `LAUNCHER_MCP=0` removes it.
+4. Make it reachable from Anthropic's cloud, which is where claude.ai calls
+   connectors from. It listens on 127.0.0.1 only; Tailscale Funnel on its own
+   port publishes it and nothing else:
+
+   ```bash
+   tailscale funnel --bg --https=8443 http://127.0.0.1:8770
+   ```
+
+   The tailnet policy must allow Funnel for the machine. The launcher itself
+   (`tailscale serve`, port 443) stays tailnet-only: never funnel it.
+5. In claude.ai: Settings → Connectors → Add custom connector, URL
+   `<public URL>/mcp`. Sign in with GitHub when asked.
+
+Auth: OAuth through GitHub (FastMCP's OAuth proxy, with the dynamic client
+registration claude.ai uses), then an allowlist of GitHub user ids: any other
+GitHub account gets 403. There is no way to run it without auth. Its OAuth state
+(client registrations, encrypted upstream tokens) is kept under
+`~/.local/state/devbox-mcp/fastmcp`.
 
 ## Documentation
 

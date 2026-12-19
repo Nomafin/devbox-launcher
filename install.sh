@@ -25,6 +25,11 @@ GITHUB="${LAUNCHER_GITHUB:-}"
 GITHUB_INVITES_FROM="${LAUNCHER_GITHUB_INVITES_FROM:-}"
 # The Schedules page and the job that runs them. Empty = off.
 SCHEDULES="${LAUNCHER_SCHEDULES:-}"
+# The MCP server for claude.ai chats (devbox-mcp.service): 1 installs it, 0
+# removes it, empty leaves an earlier install as it is (refreshed).
+MCP="${LAUNCHER_MCP:-}"
+MCP_PORT="${LAUNCHER_MCP_PORT:-8770}"
+MCP_ENV="$HOME/.config/devbox-mcp/env"
 # ntfy topic URL pushed to when an agent creates or wakes another. Empty keeps
 # whatever an earlier install recorded.
 NTFY_URL="${LAUNCHER_NTFY_URL:-}"
@@ -40,6 +45,12 @@ COMMANDS_DIR="$HOME/.claude/commands"
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 note() { printf '\033[36m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33mwarning:\033[0m %s\n' "$*" >&2; }
+
+case "$MCP" in ""|0|1) ;; *) die "LAUNCHER_MCP must be 1 (install) or 0 (remove)" ;; esac
+if [ "$MCP" = 1 ] && [ "$(uname -s)" = Darwin ]; then
+    warn "LAUNCHER_MCP is for Linux (systemd) only; ignoring it"
+    MCP=""
+fi
 
 [ "$(id -u)" -ne 0 ] || die "run this as your own user, not root — the launcher runs as you and starts agent sessions as you"
 
@@ -95,14 +106,30 @@ note "creating the venv ($VENV)"
 mkdir -p "$(dirname "$VENV")"
 [ -x "$VENV/bin/python" ] || python3 -m venv "$VENV"
 
+# The MCP server stays installed once it is: a later run without
+# LAUNCHER_MCP must not take its dependencies away.
+if [ -z "$MCP" ] && [ -e "$UNIT_DIR/devbox-mcp.service" ]; then
+    MCP=keep
+    if [ -z "${LAUNCHER_MCP_PORT:-}" ]; then
+        MCP_PORT="$(sed -n 's/^Environment=DEVBOX_MCP_PORT=//p' "$UNIT_DIR/devbox-mcp.service")"
+        MCP_PORT="${MCP_PORT:-8770}"
+    fi
+fi
+PACKAGE="$REPO_DIR"
+case "$MCP" in 1|keep) PACKAGE="${REPO_DIR}[mcp]" ;; esac
+
 note "installing the launcher package"
 "$VENV/bin/pip" install --quiet --upgrade pip
-"$VENV/bin/pip" install --quiet --force-reinstall "$REPO_DIR"
+"$VENV/bin/pip" install --quiet --force-reinstall "$PACKAGE"
 
 # Catches a partial or hot-patched install before it becomes a restart loop.
 # Fails with the real ImportError, which is what you want to read.
 note "verifying the package imports"
 "$VENV/bin/python" -c 'import launcher.app' || die "the installed package does not import cleanly"
+case "$MCP" in
+    1|keep) "$VENV/bin/python" -c 'import launcher.mcp_server.server' \
+        || die "the MCP server does not import cleanly" ;;
+esac
 
 # --- agents -----------------------------------------------------------------
 # agentctl is the command line to the same agent registry the web UI uses; the
@@ -142,6 +169,7 @@ render() {
         -e "s|@GITHUB_INVITES_FROM@|$GITHUB_INVITES_FROM|g" \
         -e "s|@AGENTS_MEMORY_MAX@|$AGENTS_MEMORY_MAX|g" \
         -e "s|@AGENTS_SWAP_MAX@|$AGENTS_SWAP_MAX|g" \
+        -e "s|@MCP_PORT@|$MCP_PORT|g" \
         "$1" > "$2"
 }
 
@@ -204,6 +232,35 @@ install_systemd() {
         rm -f "$UNIT_DIR/agents-schedule.service" "$UNIT_DIR/agents-schedule.timer"
         systemctl --user daemon-reload
     fi
+
+    install_mcp
+}
+
+# Listens on 127.0.0.1 only; reaching it from claude.ai (Tailscale Funnel)
+# and its settings file are set up separately (README).
+install_mcp() {
+    case "$MCP" in
+        1|keep)
+            note "writing $UNIT_DIR/devbox-mcp.service (port $MCP_PORT)"
+            render "$REPO_DIR/devbox-mcp.service.in" "$UNIT_DIR/devbox-mcp.service"
+            systemctl --user daemon-reload
+            systemctl --user enable devbox-mcp.service
+            if [ -f "$MCP_ENV" ]; then
+                [ "$(stat -c %a "$MCP_ENV")" = 600 ] || warn "$MCP_ENV holds secrets; chmod 600 it"
+                systemctl --user restart devbox-mcp.service
+            else
+                warn "devbox-mcp is installed but not started: write $MCP_ENV (see the README) and run: systemctl --user restart devbox-mcp.service"
+            fi
+            ;;
+        0)
+            if [ -e "$UNIT_DIR/devbox-mcp.service" ]; then
+                note "removing the MCP server"
+                systemctl --user disable --now devbox-mcp.service || true
+                rm -f "$UNIT_DIR/devbox-mcp.service"
+                systemctl --user daemon-reload
+            fi
+            ;;
+    esac
 }
 
 # Reloading a job that was just unloaded can fail while launchd finishes
